@@ -46,6 +46,59 @@ GEMINI_SAFETY = ("HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH",
                  "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT")
 MAX_RATE_WAITS = 30  # esperas por limite por minuto não contam como tentativas falhas
 
+# Perfis de velocidade por provedor: concorrência ótima, RPM seguro, tamanho de lote e recursos suportados.
+# Baseados nos limites públicos de cada API (evita rajadas 429 e maximiza caracteres/segundo).
+PROVIDER_PROFILES: dict[str, dict] = {
+    "openai":     {"parallel": 12, "rpm": 0,  "batch_chars": 12000, "batch_units": 90,  "json_mode": True,  "reasoning_effort": "low"},
+    "anthropic":  {"parallel": 8,  "rpm": 48, "batch_chars": 12000, "batch_units": 90,  "json_mode": False},
+    "gemini":     {"parallel": 10, "rpm": 0,  "batch_chars": 14000, "batch_units": 100, "json_mode": True,  "reasoning_effort": "none", "free_daily_chars": 400_000},
+    "deepseek":   {"parallel": 16, "rpm": 0,  "batch_chars": 12000, "batch_units": 90,  "json_mode": True},
+    "mistral":    {"parallel": 6,  "rpm": 55, "batch_chars": 10000, "batch_units": 80,  "json_mode": True},
+    "openrouter": {"parallel": 10, "rpm": 0,  "batch_chars": 12000, "batch_units": 90,  "json_mode": True},
+    "nvidia":     {"parallel": 4,  "rpm": 38, "batch_chars": 10000, "batch_units": 80,  "json_mode": False, "free_session_chars": 500_000},
+    "ollama":     {"parallel": 2,  "rpm": 0,  "batch_chars": 5000,  "batch_units": 45,  "json_mode": False},
+}
+
+NVIDIA_TURBO_ID = "nvidia/turbo"
+NVIDIA_TURBO_MODELS = [
+    "openai/nvidia/nemotron-3.5-lightning-30b-a3b",
+    "openai/nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "openai/poolside/laguna-xs-2.1",
+]
+
+
+def _detect_provider(provider: str, model: str, api_base: str | None) -> str:
+    p = (provider or "").lower()
+    if p in PROVIDER_PROFILES:
+        return p
+    if "integrate.api.nvidia.com" in (api_base or ""):
+        return "nvidia"
+    prefix = (model or "").split("/", 1)[0].lower()
+    if prefix in PROVIDER_PROFILES:
+        return prefix
+    return "custom"
+
+
+def quota_warning(provider: str, pending_chars: int, pending_batches: int, is_free: bool = False) -> str | None:
+    """Aviso antecipado quando o livro é grande demais para uma sessão/cota gratuita típica."""
+    if pending_chars <= 0:
+        return None
+    p = (provider or "").lower()
+    if p == "google" and pending_chars > 250_000:
+        return (f"Livro grande ({pending_chars // 1000} mil caracteres). O Google grátis pode pausar "
+                "temporariamente em livros muito longos; o progresso fica salvo no cache para continuar depois.")
+    if p == "gemini" and pending_chars > 400_000:
+        return (f"Livro grande ({pending_chars // 1000} mil caracteres). Se você usa o plano grátis do Gemini "
+                "(cota diária), talvez só traduza uma parte hoje — o progresso fica salvo para continuar amanhã.")
+    if p == "nvidia" and pending_chars > 500_000:
+        return (f"Livro grande ({pending_chars // 1000} mil caracteres · ~{pending_batches} lotes). "
+                "Na conta gratuita da NVIDIA NIM pode levar alguns minutos ou precisar continuar depois; "
+                "tudo fica salvo no cache e retoma de onde parou.")
+    if is_free and pending_chars > 500_000:
+        return (f"Livro grande ({pending_chars // 1000} mil caracteres). Se o limite gratuito for atingido, "
+                "o progresso já traduzido fica salvo no cache para continuar depois.")
+    return None
+
 
 def _strip_json(text: str) -> dict:
     text = text.strip()
@@ -140,24 +193,33 @@ def _is_fatal(exc: Exception) -> bool:
 
 
 class LLMTranslator(Translator):
-    batch_chars = 7000  # ~2.000 tokens por lote: equilíbrio entre custo do prompt fixo e risco de corte
-    batch_units = 40
+    batch_chars = 10000
+    batch_units = 80
     keeps_tags = True
 
     def __init__(self, source: str, target: str, model: str, api_key: str | None,
                  api_base: str | None = None, parallel: int = 4, provider: str = ""):
-        super().__init__(source, target, parallel)
+        prov_key = _detect_provider(provider, model, api_base)
+        prof = PROVIDER_PROFILES.get(prov_key, {})
+        # Usa o perfil ótimo do provedor (se o usuário configurou um limite explícito menor/maior, respeita o perfil como base rápida)
+        opt_parallel = prof.get("parallel", parallel)
+        if prov_key == "ollama":
+            eff_parallel = min(parallel, opt_parallel)
+        else:
+            eff_parallel = max(parallel, opt_parallel)
+        super().__init__(source, target, eff_parallel)
+        self.batch_chars = prof.get("batch_chars", 10000)
+        self.batch_units = prof.get("batch_units", 80)
         self.model = model
         self.api_key = api_key or None
         self.api_base = api_base or None
-        self.provider = provider
+        self.provider = prov_key
+        self._profile = prof
         self.engine_id = f"llm:{model}"
         self.glossary: list[str] = []
         self._litellm = _import_litellm()
-        if self._is_nvidia():
-            self.limiter.set_rpm(30)  # evita sobrecarregar o tier gratuito (~40 RPM)
-            self.limiter.max = min(self.limiter.max, 3)
-            self.limiter.limit = min(self.limiter.limit, self.limiter.max)
+        if prof.get("rpm"):
+            self.limiter.set_rpm(prof["rpm"])
 
     def _is_nvidia(self) -> bool:
         return self.provider == "nvidia" or "integrate.api.nvidia.com" in (self.api_base or "")
@@ -192,10 +254,15 @@ class LLMTranslator(Translator):
     async def _call(self, messages: list[dict], max_tokens: int):
         kwargs = dict(model=self.model, messages=messages, temperature=0.2,
                       max_tokens=max_tokens, timeout=90)
+        if self._profile.get("json_mode"):
+            kwargs["response_format"] = {"type": "json_object"}
         if self.provider == "gemini" or self.model.startswith("gemini/"):
-            kwargs["response_format"] = {"type": "json_object"}  # força JSON puro
             # livros publicados (romance adulto, violência...) caem no filtro padrão e voltam vazios
             kwargs["safety_settings"] = [{"category": c, "threshold": "BLOCK_NONE"} for c in GEMINI_SAFETY]
+            if "pro" not in self.model.lower():  # Flash permite zerar thinking (muito mais rápido)
+                kwargs["reasoning_effort"] = "none"
+        elif self._profile.get("reasoning_effort") and not self._is_nvidia():
+            kwargs["reasoning_effort"] = self._profile["reasoning_effort"]
         if self._is_nvidia():
             # desativa modo thinking nos modelos de raciocínio para não estourar max_tokens antes do JSON
             kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False, "thinking": False}}
@@ -282,6 +349,83 @@ class LLMTranslator(Translator):
             self._litellm.completion(**kwargs)
         except Exception as exc:  # noqa: BLE001
             raise FatalTranslateError(friendly_error(exc)) from exc
+
+
+class PoolTranslator(Translator):
+    """Modo Turbo: distribui os lotes entre vários modelos em paralelo, escolhendo sempre o mais livre/rápido.
+    Se um modelo receber 429 ou demorar, os próximos lotes vão automaticamente para os outros."""
+
+    batch_chars = 10000
+    batch_units = 80
+    keeps_tags = True
+
+    def __init__(self, workers: list[LLMTranslator], engine_id: str = "llm:nvidia/turbo"):
+        total_par = sum(w.limiter.max for w in workers)
+        super().__init__(workers[0].source, workers[0].target, total_par)
+        self.workers = workers
+        self.provider = workers[0].provider
+        self.model = engine_id.removeprefix("llm:")
+        self.engine_id = engine_id
+        self.glossary: list[str] = []
+        self._ema_latency = {i: 10.0 for i in range(len(workers))}
+        self._rr = 0
+
+    def set_glossary(self, terms: list[str]) -> None:
+        self.glossary = terms
+        for w in self.workers:
+            w.set_glossary(terms)
+
+    def _pick_worker(self) -> int:
+        # Escolhe o worker com menor fila relativa * latência média (mantém todos ocupados e prioriza os mais rápidos)
+        scores = []
+        for i, w in enumerate(self.workers):
+            load = (w.limiter.active + 0.5) / max(1, w.limiter.limit)
+            scores.append((load * self._ema_latency[i], (i - self._rr) % len(self.workers), i))
+        _, _, idx = min(scores)
+        self._rr = (idx + 1) % len(self.workers)
+        return idx
+
+    async def translate_batch(self, items: dict[str, str], context: str = "") -> dict[str, str]:
+        self.check_budget()
+        import time as _time
+        idx = self._pick_worker()
+        w = self.workers[idx]
+        t0 = _time.monotonic()
+        try:
+            res = await w.translate_batch(items, context)
+            dt = _time.monotonic() - t0
+            self._ema_latency[idx] = self._ema_latency[idx] * 0.7 + dt * 0.3
+            self.spent_usd = sum(x.spent_usd for x in self.workers)
+            return res
+        except TranslateError:
+            self._ema_latency[idx] = min(120.0, self._ema_latency[idx] * 1.5 + 5.0)
+            # Tenta imediatamente em outro modelo do pool antes de devolver erro ao pipeline
+            if len(self.workers) > 1:
+                alt = (idx + 1) % len(self.workers)
+                res = await self.workers[alt].translate_batch(items, context)
+                self.spent_usd = sum(x.spent_usd for x in self.workers)
+                return res
+            raise
+
+    def test(self) -> None:
+        self.workers[0].test()
+
+
+def create_llm_translator(source: str, target: str, model: str, api_key: str | None,
+                          api_base: str | None = None, parallel: int = 4, provider: str = "") -> Translator:
+    """Cria LLMTranslator normal ou PoolTranslator (Modo Turbo multi-modelo)."""
+    if model == NVIDIA_TURBO_ID:
+        workers = [
+            LLMTranslator(source, target, m, api_key, api_base, parallel=3, provider="nvidia")
+            for m in NVIDIA_TURBO_MODELS
+        ]
+        # Cada modelo no pool usa 3 workers (9 simultâneos no total)
+        for w in workers:
+            w.limiter.max = 3
+            w.limiter.limit = 3
+            w.limiter.min_interval = 1.6  # ~37 RPM distribuídos entre os 3 modelos
+        return PoolTranslator(workers, engine_id=f"llm:{NVIDIA_TURBO_ID}")
+    return LLMTranslator(source, target, model, api_key, api_base, parallel=parallel, provider=provider)
 
 
 def model_prices(model: str) -> tuple[float, float] | None:

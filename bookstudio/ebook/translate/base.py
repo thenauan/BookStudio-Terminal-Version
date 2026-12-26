@@ -72,7 +72,7 @@ class AdaptiveLimiter:
 
     async def success(self) -> None:
         self._ok_streak += 1
-        if self.limit < self.max and self._ok_streak >= 10:
+        if self.limit < self.max and self._ok_streak >= 6:
             self._ok_streak = 0
             async with self._cond:
                 self.limit += 1

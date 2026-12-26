@@ -10,9 +10,14 @@
       "gratis": true,
       "modelos": [
         {
+          "id": "nvidia/turbo",
+          "nome": "Modo Turbo (3 modelos grátis juntos)",
+          "recomendado": true,
+          "gratis": true
+        },
+        {
           "id": "openai/nvidia/nemotron-3.5-super-vl-120b-a12b",
           "nome": "Nemotron 3.5 Super 120B",
-          "recomendado": true,
           "gratis": true
         },
         {

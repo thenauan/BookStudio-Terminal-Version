@@ -257,8 +257,10 @@ def escolher_ia(settings: Settings, origem: str, destino: str) -> Translator:
         if modelo == "__type__":
             prefixo = prov.get("prefixo") or (f"{pid}/" if pid != "custom" else "openai/")
             modelo = ui.perguntar(t("eb_model_name_prompt", example=f"{prefixo}..."), prefixo).strip()
+        from bookstudio.ebook.translate.llm import create_llm_translator
+
         chave, digitada = _chave(pid, prov)
-        tr = LLMTranslator(origem, destino, modelo, chave, api_base or None, parallel=settings.llm_parallel, provider=pid)
+        tr = create_llm_translator(origem, destino, modelo, chave, api_base or None, parallel=settings.llm_parallel, provider=pid)
         try:
             ui.aguarde(t("eb_testing_ai"), tr.test)
         except FatalTranslateError as e:
@@ -462,14 +464,14 @@ class Trabalho:
 
 
 def mostrar_estimativa(tr: Translator, est, settings: Settings) -> None:
-    from bookstudio.ebook.translate.llm import LLMTranslator, model_prices
+    from bookstudio.ebook.translate.llm import LLMTranslator, PoolTranslator, model_prices, quota_warning
 
     feitos = est.total_units - est.pending_units
     linhas = [(t("eb_units"), f"{est.total_units:,}".replace(",", ".") + (f"  ({t('eb_in_cache', n=f'{feitos:,}'.replace(',', '.'))})" if feitos else "")),
               (t("eb_to_translate"), t("eb_chars_in_requests", chars=f"{est.pending_chars:,}".replace(",", "."), requests=est.batches))]
     acima = False
-    if isinstance(tr, LLMTranslator):
-        minutos = max(1, round(est.batches * 12 / max(1, tr.limiter.max) / 60))
+    if isinstance(tr, (LLMTranslator, PoolTranslator)):
+        minutos = max(1, round(est.batches * 10 / max(1, tr.limiter.max) / 60))
         if getattr(tr, "is_free", False):
             linhas.append((t("eb_cost"), t("eb_free")))
         else:
@@ -490,6 +492,9 @@ def mostrar_estimativa(tr: Translator, est, settings: Settings) -> None:
         linhas.append((t("eb_cost"), t("eb_free")))
     linhas.append((t("eb_time"), t("eb_about_minutes", n=minutos)))
     ui.cartao(t("step_summary"), linhas)
+    aviso_cota = quota_warning(getattr(tr, "provider", "google"), est.pending_chars, est.batches, getattr(tr, "is_free", False))
+    if aviso_cota:
+        ui.alerta(aviso_cota)
     if acima:
         ui.alerta(t("eb_over_ceiling"))
         if ui.sim_nao(t("eb_raise_ceiling_q"), padrao=False):
@@ -764,14 +769,16 @@ def retomar(params: dict, settings: Settings, store: Store) -> Path | None:
             elif params.get("engine") == "google":
                 tr = google(settings, trabalho.origem, trabalho.destino)
             else:
-                from bookstudio.ebook.translate.llm import LLMTranslator
+                from bookstudio.ebook.translate.llm import create_llm_translator
 
                 provedores = load_providers()
                 pid = params.get("provider", "")
-                chave, _ = _chave(pid, provedores.get(pid, {}))
-                tr = LLMTranslator(trabalho.origem, trabalho.destino, params.get("model", ""), chave,
-                                   params.get("api_base") or None, settings.llm_parallel, pid)
-                tr.max_cost_usd = settings.max_cost_usd
+                prov = provedores.get(pid, {})
+                chave, _ = _chave(pid, prov)
+                tr = create_llm_translator(trabalho.origem, trabalho.destino, params.get("model", ""), chave,
+                                           params.get("api_base") or None, settings.llm_parallel, pid)
+                tr.is_free = bool(prov.get("gratis"))
+                tr.max_cost_usd = 0.0 if tr.is_free else settings.max_cost_usd
             _glossario(tr, book, trabalho.origem)
         return executar(trabalho, settings, store,
                         {k: params.get(k) for k in ("engine", "provider", "model", "api_base", "meta") if k in params},

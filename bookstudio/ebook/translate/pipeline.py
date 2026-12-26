@@ -27,7 +27,7 @@ NCX_TEXT = "{http://www.daisy.org/z3986/2005/ncx/}text"
 CONTEXT_UNITS = 2
 CONTEXT_CHARS = 500
 EXTRA_ROUNDS = 2  # novas tentativas para itens que falharam na validação
-LOTES_POR_FAIXA = 6  # capítulo com mais lotes que isso é traduzido em faixas paralelas
+LOTES_POR_FAIXA = 3  # capítulo com mais lotes que isso é traduzido em faixas paralelas
 
 
 @dataclass
@@ -184,8 +184,7 @@ class _Run:
                 break
             # na última rodada, item a item (a IA erra menos com pouco texto)
             groups = [todo] if rnd < EXTRA_ROUNDS else [[i] for i in todo]
-            failed: list[int] = []
-            for group in groups:
+            async def _run_group(group: list[int]) -> list[int]:
                 payload = {str(n): texts[i] for n, i in enumerate(group, 1)}
                 try:
                     result = await self.tr.translate_batch(payload, context)
@@ -193,26 +192,33 @@ class _Run:
                     log.warning("lote falhou (rodada %d): %s", rnd + 1, e)
                     reason = str(e).splitlines()[0] if str(e) else type(e).__name__
                     reasons.update({i: reason for i in group})
-                    failed.extend(group)
-                    continue
+                    return list(group)
+                group_failed: list[int] = []
                 for n, i in enumerate(group, 1):
                     trans = result.get(str(n))
                     unit = units[i]
                     if trans is None:
                         reasons[i] = "a IA não devolveu este trecho"
-                        failed.append(i)
+                        group_failed.append(i)
                         continue
                     if not self.validator.ok_text(unit, trans):
                         reasons[i] = "tradução rejeitada na conferência (vazia, igual ao original ou incompleta)"
-                        failed.append(i)
+                        group_failed.append(i)
                         continue
                     if self.tr.keeps_tags and unit.templates and rnd < EXTRA_ROUNDS:
                         ids = sorted(xhtml.placeholder_ids(trans))
                         if ids != sorted(xhtml.placeholder_ids(texts[i])):
                             reasons[i] = "marcadores de formatação trocados"
-                            failed.append(i)
+                            group_failed.append(i)
                             continue
                     good[i] = trans
+                return group_failed
+
+            if len(groups) == 1:
+                failed = await _run_group(groups[0])
+            else:
+                nested = await asyncio.gather(*(_run_group(g) for g in groups))
+                failed = [i for sub in nested for i in sub]
             todo = failed
         for i in todo:
             self.report.untranslated += 1
