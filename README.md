@@ -1,4 +1,4 @@
-# BookStudio Terminal Version
+# 📚 BookStudio Terminal Version
 
 **Audiobooks, e-book translation and conversion, and synced text — in the terminal, on Windows, macOS and Linux.**
 
@@ -20,7 +20,7 @@ The interface speaks **English, Spanish, Portuguese, Russian, Arabic, French, It
 
 ```
 ╭───────────────────────────────────────────────────╮
-│   📚  BookStudio Terminal Version  v2.1.0         │
+│   📚  BookStudio Terminal Version  v2.1.1         │
 │   Audiobooks, e-book translation and conversion,  │
 │   and synced text, in the terminal                │
 ╰───────────────────────────────────────────────────╯
@@ -31,7 +31,7 @@ The interface speaks **English, Spanish, Portuguese, Russian, Arabic, French, It
    …
 ```
 
-## Installation
+## 📦 Installation
 
 You need **Python 3.10+**. **FFmpeg** is recommended: without it, audiobooks only come out as MP3 (without chapter volume levelling).
 
@@ -69,7 +69,7 @@ python -m pip install -r requirements.txt
 
 Two heavy libraries are optional and installed by the app only when you use the feature that needs them: **litellm** (translating with AI, ~100 MB) and **faster-whisper** (synced text and e-books from audio, ~200 MB).
 
-## Usage
+## 🚀 Usage
 
 | System | How to start |
 |---|---|
@@ -79,7 +79,7 @@ Two heavy libraries are optional and installed by the app only when you use the 
 | **Installed with pipx/pip** | `bookstudio` |
 | **Any** | `python -m bookstudio` |
 
-Menus work with the arrow keys and Enter; long lists (voices, languages) filter as you type. **Esc** goes back.
+Menus work with the arrow keys and Enter; long lists (voices, languages) filter as you type. **Esc**, **Ctrl+C**, empty **Enter** on file prompts, or the **Back to start** option return to the main menu.
 
 ### Pause, cancel and resume
 
@@ -162,13 +162,14 @@ Transcription uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper) o
 
 | Engine | Quality | Cost | Needs |
 |---|---|---|---|
+| 🤖 **AI (Free)** (NVIDIA NIM: Nemotron 3.5 Super 120B, Nemotron 3.5 Lightning, Qwen 4 35B, Laguna XS 2.1) | High | free | a free `NVIDIA_API_KEY` |
 | 🤖 **AI** (Claude, GPT, Gemini, DeepSeek, Mistral, OpenRouter) | High | paid to the provider, per use | an API key |
 | 🤖 **Local AI** (Ollama) | Good, depends on the computer | free | Ollama and a downloaded model |
 | 🌐 **Free Google** | Average | free | nothing |
 
 - The book's language is detected automatically; you can change it.
 - Before starting, you see the passages, the requests, the **estimated cost** and the time. A **spending cap** per book (default US$ 5) pauses the translation when reached.
-- API keys are kept in the system vault (Windows Credential Manager, macOS Keychain…), never in a text file. Environment variables work too: `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`.
+- API keys are kept in the system vault (Windows Credential Manager, macOS Keychain…), never in a text file. Environment variables work too: `NVIDIA_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY`, `OPENROUTER_API_KEY`.
 - Each translated passage is cached: pausing, resuming or retrying never pays twice.
 - Each answer is checked (missing paragraphs, empty text, broken formatting, text still in the original language) and redone if needed. Names are kept consistent through a glossary built from the book.
 
@@ -186,17 +187,27 @@ Transcription uses [faster-whisper](https://github.com/SYSTRAN/faster-whisper) o
 
 PDFs are read as running text (page layout and images aren't kept). Scanned PDFs (images only) and files with DRM aren't supported.
 
-## Updates
+## 🔄 Updates
 
 When it opens, BookStudio checks GitHub for a new version in the background. If there is one, it shows what's new — translated into the interface language — and offers to update right there, the right way for how you installed it (pipx, pip, git or the downloaded package).
 
-## Privacy
+## 🔒 Privacy
 
 - With online AI or Google, the book's text is sent to that service to be translated. With Ollama, everything stays on your computer.
 - Narration uses Microsoft's online voice service. Transcription (faster-whisper) runs on your computer.
 - Use it only with books you own, for personal use.
 
-## For developers
+## 👨‍👩‍👧 The family
+
+| App | What it does |
+|---|---|
+| 📚 [BookStudio](https://github.com/thenauan/book-studio) | Audiobooks, e-book translation and synced text, with an interface |
+| ⌨️ **BookStudio Terminal Version** | This app |
+| 🎬 [VideoStudio](https://github.com/thenauan/video-studio) | Download, convert, cut and subtitle videos, with an interface |
+| ⌨️ [VideoStudio Terminal Version](https://github.com/thenauan/VideoStudio-Terminal-Version) | The same video tools in the terminal |
+| 🎧 [Audiobook Player](https://github.com/thenauan/audiobook-player) | Listen to your audiobooks with synced text, on the web or the desktop |
+
+## 🛠️ For developers
 
 ```
 BookStudio Terminal Version.bat / .command, bookstudio.sh   launchers
@@ -206,7 +217,7 @@ bookstudio/audiobook/                       audiobook flow (books, choices, engi
 bookstudio/ebook/                           e-books: formats, translation (AI/Google), cache, menus
 bookstudio/sincronia.py                     synced text and e-book from audio (UI)
 bookstudio/sincronia_motor.py               transcription and alignment, in a separate process
-bookstudio/motor/                           conversion engine, shared with the Audiobook Generator desktop app
+bookstudio/motor/                           conversion engine, shared with the BookStudio desktop app
 bookstudio/dados/                           voices, language names, interface translations
 ferramentas/                                maintenance scripts and tests
 ```

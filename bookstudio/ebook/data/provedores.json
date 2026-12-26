@@ -10,34 +10,29 @@
       "gratis": true,
       "modelos": [
         {
-          "id": "openai/moonshotai/kimi-k3.1-pro",
-          "nome": "Kimi K3.1 Pro",
+          "id": "openai/nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "nome": "Nemotron 3.5 Super 120B",
           "recomendado": true,
           "gratis": true
         },
         {
-          "id": "openai/nvidia/nemotron-3-ultra-550b-a55b",
-          "nome": "Nemotron 3 Ultra 550B",
+          "id": "openai/nvidia/nemotron-3.5-lightning-30b-a3b",
+          "nome": "Nemotron 3.5 Lightning 30B",
           "gratis": true
         },
         {
           "id": "openai/qwen/qwen4-35b-a3b",
-          "nome": "Qwen 4 35B (rápido)",
+          "nome": "Qwen 4 35B",
           "gratis": true
         },
         {
-          "id": "openai/z-ai/glm-5.3-flash",
-          "nome": "GLM 5.3 Flash (rápido)",
+          "id": "openai/poolside/laguna-xs-2.1",
+          "nome": "Laguna XS 2.1",
           "gratis": true
         },
         {
-          "id": "openai/minimaxai/minimax-m3.1-flash",
-          "nome": "MiniMax M3.1 Flash (rápido)",
-          "gratis": true
-        },
-        {
-          "id": "openai/google/gemma-3-12b-it",
-          "nome": "Gemma 3 12B (leve)",
+          "id": "openai/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+          "nome": "Nemotron 3 Nano 30B",
           "gratis": true
         }
       ]

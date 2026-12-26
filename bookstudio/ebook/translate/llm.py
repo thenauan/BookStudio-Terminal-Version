@@ -154,6 +154,13 @@ class LLMTranslator(Translator):
         self.engine_id = f"llm:{model}"
         self.glossary: list[str] = []
         self._litellm = _import_litellm()
+        if self._is_nvidia():
+            self.limiter.set_rpm(30)  # evita sobrecarregar o tier gratuito (~40 RPM)
+            self.limiter.max = min(self.limiter.max, 3)
+            self.limiter.limit = min(self.limiter.limit, self.limiter.max)
+
+    def _is_nvidia(self) -> bool:
+        return self.provider == "nvidia" or "integrate.api.nvidia.com" in (self.api_base or "")
 
     def set_glossary(self, terms: list[str]) -> None:
         self.glossary = terms
@@ -184,11 +191,14 @@ class LLMTranslator(Translator):
 
     async def _call(self, messages: list[dict], max_tokens: int):
         kwargs = dict(model=self.model, messages=messages, temperature=0.2,
-                      max_tokens=max_tokens, timeout=180)
+                      max_tokens=max_tokens, timeout=90)
         if self.provider == "gemini" or self.model.startswith("gemini/"):
             kwargs["response_format"] = {"type": "json_object"}  # força JSON puro
             # livros publicados (romance adulto, violência...) caem no filtro padrão e voltam vazios
             kwargs["safety_settings"] = [{"category": c, "threshold": "BLOCK_NONE"} for c in GEMINI_SAFETY]
+        if self._is_nvidia():
+            # desativa modo thinking nos modelos de raciocínio para não estourar max_tokens antes do JSON
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False, "thinking": False}}
         if self.api_key:
             kwargs["api_key"] = self.api_key
         if self.api_base:
@@ -199,7 +209,7 @@ class LLMTranslator(Translator):
         self.check_budget()
         messages = self._messages(items, context)
         in_chars = sum(len(v) for v in items.values())
-        max_tokens = min(16000, int(in_chars / 2.2) + 512)
+        max_tokens = min(16000, max(2048, int(in_chars / 1.8) + 1024))
         last_exc: Exception | None = None
         attempt = rate_waits = 0
         while True:
@@ -261,7 +271,9 @@ class LLMTranslator(Translator):
         """Pedido mínimo e síncrono para validar chave e modelo (fora do loop
         assíncrono da tradução, para não prender clientes HTTP a outro loop)."""
         kwargs = dict(model=self.model, messages=[{"role": "user", "content": "Reply with: ok"}],
-                      max_tokens=5, timeout=60)
+                      max_tokens=16, timeout=45)
+        if self._is_nvidia():
+            kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False, "thinking": False}}
         if self.api_key:
             kwargs["api_key"] = self.api_key
         if self.api_base:
