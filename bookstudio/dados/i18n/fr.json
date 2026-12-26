@@ -510,5 +510,7 @@
  "ca_chapters_split": "chapitres divisés",
  "ca_chapters_encoded": "chapitres encodés",
  "ca_text_beside": "Ce format ne permet pas de conserver le texte à l'intérieur de l'audio : le texte synchronisé a été enregistré à côté, au format .lrc.",
- "ca_resume_restarts": "La conversion recommence."
+ "ca_resume_restarts": "La conversion recommence.",
+ "back_to_menu_option": "Back to start",
+ "prompt_cancel_hint": "Empty Enter or Esc returns to start."
 }

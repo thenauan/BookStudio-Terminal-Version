@@ -267,6 +267,8 @@
  "menu_now_audiobook": "Agora, o audiobook",
  "back": "Voltar",
  "back_to_menu": "De volta ao menu.",
+ "back_to_menu_option": "Voltar ao início",
+ "prompt_cancel_hint": "Enter vazio ou Esc volta ao início.",
  "type_to_filter": "(digite para filtrar)",
  "language_hint_menu": "Interface em {language}. Para trocar, escolha \"Idioma da interface\" no menu.",
  "settings_translation": "Tradução (motor, IA, teto de gasto, cache)",

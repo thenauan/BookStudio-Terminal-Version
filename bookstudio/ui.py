@@ -7,10 +7,10 @@ Sem terminal interativo (scripts, --yes, testes), as perguntas viram texto simpl
 
   Cores (papéis)                              Ícones
   ─────────────────────────────────────       ───────────────────────────────
-  destaque  azul Apple  etapas, linhas, teclas ◆  etapa          ✔  concluído
-  texto     branco      valores                ›  pergunta       ✖  erro
-  suave     cinza       dicas                  •  item de lista  ▲  aviso
-  sucesso   verde                              ●  informação     ♪  amostra de voz
+  destaque  azul Apple  etapas, linhas, teclas ✨ etapa          ✅ concluído
+  texto     branco      valores                👉 pergunta       ❌ erro
+  suave     cinza       dicas                  •  item de lista  ⚠️ aviso
+  sucesso   verde                              💡 informação     🔊 amostra de voz
   aviso     amarelo                            📚 livros   🎙 voz   🌐 idioma
   erro      vermelho                           📝 texto    💾 pasta 🎧 formato
 """
@@ -37,12 +37,31 @@ except Exception:
     pass
 
 CORES = sys.stdout.isatty() and os.environ.get("NO_COLOR") is None and os.environ.get("TERM") != "dumb"
-# Emojis só onde o terminal os desenha bem (Terminal do Windows, macOS, Linux gráfico); no console antigo do
-# Windows e no console de texto do Linux (TERM=linux), símbolos simples
-if os.name == "nt":
-    EMOJI = bool(os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM"))
-else:
-    EMOJI = os.environ.get("TERM") != "linux"
+
+def _terminal_com_emoji():
+    """Emojis só onde o terminal os desenha bem (Terminal do Windows, macOS, Linux gráfico); no console antigo do
+    Windows e no console de texto do Linux (TERM=linux), símbolos simples. BOOKSTUDIO_EMOJI=1 ou 0 força."""
+    forcado = os.environ.get("BOOKSTUDIO_EMOJI")
+    if forcado in ("0", "1"):
+        return forcado == "1"
+    if os.name != "nt":
+        return os.environ.get("TERM") != "linux"
+    if os.environ.get("WT_SESSION") or os.environ.get("TERM_PROGRAM"):
+        return True
+    # Aberto com dois cliques no Windows 11: a janela é o Terminal do Windows, mas sem a variável WT_SESSION.
+    # Só não é quando a pessoa escolheu o console antigo como terminal padrão.
+    if sys.getwindowsversion().build < 22621:
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Console\%%Startup") as chave:
+            padrao = str(winreg.QueryValueEx(chave, "DelegationTerminal")[0]).upper()
+    except OSError:
+        return True
+    return padrao != "{B23D10C0-E52E-411E-9D5B-C09FDF709C7D}"
+
+
+EMOJI = _terminal_com_emoji()
 
 
 def _c(codigo):
@@ -59,11 +78,56 @@ erro = _c("91")           # vermelho
 negrito = _c("1")
 
 ICONE = {
-    "etapa": "◆", "pergunta": "›", "item": "•", "info": "●", "ok": "✔", "erro": "✖", "aviso": "▲", "amostra": "♪",
-    "livros": "📚" if EMOJI else "■", "voz": "🎙" if EMOJI else "♪", "idioma": "🌐" if EMOJI else "◎",
+    "etapa": "✨" if EMOJI else "◆", "pergunta": "👉" if EMOJI else "›", "item": "•", "info": "💡" if EMOJI else "●",
+    "ok": "✅" if EMOJI else "✔", "erro": "❌" if EMOJI else "✖", "aviso": "⚠️" if EMOJI else "▲",
+    "amostra": "🔊" if EMOJI else "♪",
+    "livros": "📚" if EMOJI else "■", "voz": "🎤" if EMOJI else "♪", "idioma": "🌐" if EMOJI else "◎",
     "texto": "📝" if EMOJI else "≡", "pasta": "💾" if EMOJI else "▣", "formato": "🎧" if EMOJI else "♫",
     "traduzir": "🔁" if EMOJI else "⇄", "converter": "🚀" if EMOJI else "►",
 }
+
+# Emoji de cada opção dos menus, pelo valor dela (as que já vêm com emoji no rótulo ficam como estão)
+EMOJI_OPCAO = {
+    "voltar": "🔙", "back": "🔙", "pasta": "📁", "modelo": "🧠", "depois": "⏰", "later": "⏰", "descartar": "🗑️",
+    "discard": "🗑️", "pause": "⏸️", "cancel": "🛑", "type": "📝", "flac": "💎", "wav": "🌊", "opus": "📻",
+    "m4b": "📚", "txt": "📄", "epub": "📗", "tiny": "🐇", "base": "🚲", "small": "🚗", "medium": "🚄", "abrir": "📂",
+    "words": "🔠", "auto": "🪄", "continue": "🚀", "large-v3": "🧠", "tr": "🌍", "leve": "🪶", "ambos": "📖",
+    "texto": "📝", "audio": "🎧", "single": "🎵", "multiple": "📑", "voice": "🎤", "standard": "👍", "high": "⭐",
+    "max": "💎", "browse": "📂", "same": "🔁", "copy": "📄", "default": "✅", "both": "🌟", "sentences": "💬",
+    "metadata": "🎧", "file": "📄", "retry": "🔁", "skip": "⏩", "llm": "🤖", "google": "🌐", "fake": "🧪",
+    "__type__": "📝", "__back__": "🔙", "__discard__": "🗑️", "__done__": "✅", "title": "📖", "authors": "👤",
+    "series": "📚", "series_index": "🔢", "publisher": "🏢", "year": "📅", "subjects": "🔖", "isbn": "🆔",
+    "language": "🌐", "description": "📝", "pdf": "📕", "azw3": "📱", "mobi": "📱", "docx": "📘", "fb2": "📙",
+    "rtf": "📄", "odt": "📄", "engine": "🤖", "lang": "🌐", "par": "🚦", "cost": "💰", "key": "🔑", "cache": "🧹",
+    "errors": "🚨", "logs": "📜", "openai": "🟢", "anthropic": "🟠", "gemini": "🔷", "openrouter": "🔀",
+    "custom": "🔧",
+}
+NEUTRO = "🔹"  # as outras opções de um menu com emojis, para o texto ficar alinhado
+
+EXTRAS = {"o": "🔊", "f": "👩", "m": "👨", "r": "🌎", "t": "👥"}  # ações no fim da lista de vozes
+
+
+def emoji_opcao(valor):
+    if valor is True or valor is False:
+        return "✅" if valor else "❌"
+    return EMOJI_OPCAO.get(valor) if isinstance(valor, str) else None
+
+
+def com_emojis(pares):
+    """[(rótulo, valor)] -> os rótulos com um emoji na frente, quando o menu tem emojis."""
+    rotulos = [re.sub(r"\033\[[0-9;]*m", "", str(r)) for r, _ in pares]
+    if not EMOJI:
+        return rotulos
+    tem = [unicodedata.category(r[0]) == "So" if r else False for r in rotulos]
+    achados = [emoji_opcao(v) for _, v in pares]
+    if not any(tem) and not any(achados):
+        return rotulos
+    return [r if ja else f"{e or NEUTRO} {r}" for r, ja, e in zip(rotulos, tem, achados)]
+
+
+def opcoes_com_emoji(opcoes):
+    """[(rótulo, valor, detalhe)] -> [(rótulo com emoji, detalhe)], para o escolher()."""
+    return list(zip(com_emojis([(r, v) for r, v, _ in opcoes]), [d for _, _, d in opcoes]))
 
 
 def largura():
@@ -136,10 +200,46 @@ try:
     import questionary
     from questionary import Choice, Style
     ESTILO = Style([("qmark", f"fg:{AZUL} bold"), ("question", "bold"), ("answer", f"fg:{AZUL} bold"),
-                    ("pointer", f"fg:{AZUL} bold"), ("highlighted", f"fg:{AZUL} bold"), ("selected", "fg:#30D158"),
+                    ("pointer", f"fg:{AZUL} bold"), ("highlighted", f"fg:{AZUL} bold"), ("selected", "fg:#8CC4FF bold"),
                     ("instruction", "fg:#8E8E93 italic"), ("text", ""), ("disabled", "fg:#636366 italic")])
 except ImportError:  # pragma: no cover
     questionary = None
+
+
+def _pintar_apontada():
+    """O questionary pinta a opção padrão sempre com a cor de "selected", mesmo com o cursor nela. Aqui a linha do
+    cursor usa a cor de destaque, e a padrão, quando o cursor está em outra, um tom mais claro."""
+    from questionary.prompts.common import InquirerControl
+    original = InquirerControl._get_choice_tokens
+    if getattr(original, "_pintada", False):
+        return
+
+    def tokens(self):
+        saida, apontada, padrao = [], False, False
+        for tok in original(self):
+            classe, txt = tok[0], tok[1]
+            if classe == "class:pointer":
+                apontada = True
+            elif classe == "class:selected":
+                padrao = True
+            if classe in ("class:selected", "class:text", "") and txt.strip():
+                if apontada:
+                    classe = "class:highlighted"
+                elif padrao:
+                    classe = "class:selected"
+            saida.append((classe, txt) + tuple(tok[2:]))
+            if txt == "\n":
+                apontada = padrao = False
+        return saida
+    tokens._pintada = True
+    InquirerControl._get_choice_tokens = tokens
+
+
+if questionary is not None:
+    try:
+        _pintar_apontada()
+    except (ImportError, AttributeError):  # outra versão do questionary: fica a cor dela
+        pass
 
 
 def interativo():
@@ -245,8 +345,26 @@ def painel(linhas, titulo="", cor=AZUL):
 # ---------------------------------------------------------------------------------------------
 # Perguntas
 # ---------------------------------------------------------------------------------------------
+def _bind_escape(pergunta):
+    """Faz a tecla Esc cancelar a pergunta (o questionary só trata Ctrl+C por padrão)."""
+    try:
+        from prompt_toolkit.key_binding import KeyBindings, merge_key_bindings
+        kb = KeyBindings()
+
+        @kb.add("escape")
+        def _esc(event):
+            event.app.exit(exception=KeyboardInterrupt)
+
+        app = pergunta.application
+        app.key_bindings = merge_key_bindings([app.key_bindings, kb]) if app.key_bindings else kb
+        app.ttimeoutlen = 0.1
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _ask(pergunta):
-    resposta = pergunta.ask()
+    _bind_escape(pergunta)
+    resposta = pergunta.ask(kbi_msg="")
     if resposta is None:  # Esc ou Ctrl+C
         raise Cancelado
     return resposta
@@ -255,21 +373,24 @@ def _ask(pergunta):
 def menu(rotulo, opcoes, padrao=None, busca=False):
     """Menu com setas. `opcoes`: [(rótulo, valor)] ou [(rótulo, valor, detalhe)]. Devolve o valor escolhido.
     Sem terminal interativo: lista numerada."""
-    itens = [(o[0], o[1], o[2] if len(o) > 2 else "") for o in opcoes]
+    rotulos = com_emojis([(o[0], o[1]) for o in opcoes])
+    itens = [(r, o[1], o[2] if len(o) > 2 else "") for r, o in zip(rotulos, opcoes)]
     if not interativo():
         i = escolher(rotulo, [(r, d) for r, _, d in itens],
                      padrao=next((k for k, (_, v, _) in enumerate(itens) if v == padrao), 0))
         return itens[i][1]
-    escolhas = [Choice(title=[("", r)] + ([("class:instruction", f"  {d}")] if d else []), value=v) for r, v, d in itens]
+    # Com busca, o título precisa ser texto puro (o filtro do questionary não lê títulos em partes)
+    escolhas = [Choice(title=(r + (f"  {d}" if d else "")) if busca else [("", r)] + ([("class:instruction", f"  {d}")] if d else []),
+                       value=v) for r, v, d in itens]
     extra = dict(use_search_filter=True, use_jk_keys=False, instruction=t("type_to_filter")) if busca else {"instruction": " "}
     padrao_choice = next((c for c in escolhas if c.value == padrao), None)
-    return _ask(questionary.select(rotulo, choices=escolhas, default=padrao_choice, style=ESTILO, qmark="›", **extra))
+    return _ask(questionary.select(rotulo, choices=escolhas, default=padrao_choice, style=ESTILO, qmark=ICONE["pergunta"], **extra))
 
 
 def perguntar(rotulo, padrao=""):
     """Texto livre; Enter mantém o padrão."""
     if interativo():
-        return (_ask(questionary.text(rotulo, default=str(padrao or ""), style=ESTILO, qmark="›")) or "").strip() or padrao
+        return (_ask(questionary.text(rotulo, default=str(padrao or ""), style=ESTILO, qmark=ICONE["pergunta"])) or "").strip() or padrao
     extra = suave(f" [{padrao}]") if padrao else ""
     try:
         r = input("  " + destaque(ICONE["pergunta"]) + " " + rotulo + extra + " ").strip()
@@ -280,7 +401,7 @@ def perguntar(rotulo, padrao=""):
 
 def sim_nao(rotulo, padrao=True):
     if interativo():
-        return _ask(questionary.confirm(rotulo, default=padrao, style=ESTILO, qmark="›"))
+        return _ask(questionary.confirm(rotulo, default=padrao, style=ESTILO, qmark=ICONE["pergunta"]))
     op = t("yn_default_yes") if padrao else t("yn_default_no")
     # Respostas no idioma da interface e, em qualquer idioma, y/yes e n/no
     sim = set(palavras("yes_words")) | {"y", "yes"}
@@ -307,7 +428,7 @@ def escolher(rotulo, opcoes, padrao=0, extras=None, colunas=1):
         opcoes_menu = [(r, i, d) for i, (r, d) in enumerate(opcoes)]
         for tecla, desc in (extras or {}).items():
             rotulo_extra = re.sub(r"<[^>]+>\s*", "", desc).strip()
-            opcoes_menu.append((f"{ICONE['amostra'] if tecla == 'o' else '›'} {rotulo_extra}", ("extra", tecla), ""))
+            opcoes_menu.append((f"{EXTRAS.get(tecla, NEUTRO) if EMOJI else ICONE['amostra'] if tecla == 'o' else '›'} {rotulo_extra}", ("extra", tecla), ""))
         valor = menu(rotulo, opcoes_menu, padrao=padrao, busca=len(opcoes) > 12)
         if isinstance(valor, tuple):
             tecla = valor[1]
@@ -473,12 +594,12 @@ class PainelProgresso:
         if e["fim"] == "ok":
             return ["  " + sucesso(ICONE["ok"]) + " " + texto(titulo) + "  " + sucesso(t("done"))]
         if e["fim"] == "erro":
-            return ["  " + erro(ICONE["erro"]) + " " + texto(titulo) + "  " + erro(cortar(e["etapa"], w - larg_titulo - 6))]
+            return ["  " + erro(ICONE["erro"]) + " " + texto(titulo) + "  " + erro(cortar(e["etapa"], w - larg_titulo - 7))]
         fim_linha = f"  {e['pct']:5.1f}%  " + self._restante(e)
         n = max(8, min(40, w - larg_titulo - visivel(fim_linha) - 6))  # a barra usa o espaço que sobra
         cheio = int(round(e["pct"] / 100 * n))
         barra = destaque("━" * cheio) + suave("━" * (n - cheio))
-        linha1 = "  " + destaque(ICONE["info"]) + " " + texto(titulo) + "  " + barra + negrito(fim_linha)
+        linha1 = "  " + destaque("●") + " " + texto(titulo) + "  " + barra + negrito(fim_linha)
         detalhes = [e["etapa"]] + [x for x in (e["partes"], e["vel"], e["tamanho"]) if x]
         linha2 = recuo + suave(cortar(" · ".join(detalhes), w - len(recuo) - 1))
         return [linha1, linha2]

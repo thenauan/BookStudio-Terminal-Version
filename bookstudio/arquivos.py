@@ -51,8 +51,8 @@ def escolher_idioma_interface(config):
 
 
 def escolher_arquivos(config):
-    """Seletor do sistema; se ele for fechado sem escolher nada, dá para abri-lo de novo (Enter ou o)
-    ou digitar/arrastar os arquivos. Sem seletor (sem tkinter, SSH), só digitando."""
+    """Seletor do sistema; se ele for fechado sem escolher nada, oferece procurar de novo,
+    digitar/arrastar os arquivos ou voltar ao início. Sem seletor (sem tkinter, SSH), só digitando."""
     while True:
         raiz, dialogo = _tk()
         if raiz:
@@ -64,9 +64,16 @@ def escolher_arquivos(config):
             if caminhos:
                 return list(caminhos)
             ui.alerta(t("no_file_chosen"))
-            ui.dica(t("files_hint_picker"))
+            acao = ui.menu(t("eb_choose_file"), [(f"{ui.ICONE['pasta']} {t('eb_browse')}", "browse"),
+                                                 (t("eb_type_path"), "type"),
+                                                 (t("back_to_menu_option"), "back")])
+            if acao == "back":
+                raise ui.Cancelado
+            if acao == "browse":
+                continue
         else:
             ui.dica(t("type_or_drag"))
+        ui.dica(t("prompt_cancel_hint"))
         ui.dica(t("files_hint_language", key=TECLA_IDIOMA))
         caminhos = []
         while True:
@@ -79,9 +86,7 @@ def escolher_arquivos(config):
             if not linha:
                 if caminhos:
                     return caminhos
-                if raiz:
-                    break  # nada digitado ainda: Enter abre o seletor de novo
-                continue
+                raise ui.Cancelado
             caminhos.extend(caminhos_digitados(linha))
 
 
@@ -133,8 +138,15 @@ def escolher_pasta(sugerida=None):
         if pasta:
             return os.path.normpath(pasta)
         ui.alerta(t("no_folder_picked"))
-        ui.dica(t("folder_hint_picker"))
+        acao = ui.menu(t("eb_where_save"), [(t("eb_save_at", path=padrao), "default"),
+                                            (f"{ui.ICONE['pasta']} {t('eb_browse')}", "browse"),
+                                            (t("eb_type_other"), "type"),
+                                            (t("back_to_menu_option"), "back")])
+        if acao == "back":
+            raise ui.Cancelado
+        if acao == "browse":
+            continue
+        if acao == "default":
+            return os.path.normpath(padrao)
         resposta = ui.perguntar(t("prompt_folder"), padrao).strip()
-        if resposta.lower() == TECLA_SELETOR:
-            continue  # abre o seletor de novo
         return os.path.normpath((caminhos_digitados(resposta) or [padrao])[0])

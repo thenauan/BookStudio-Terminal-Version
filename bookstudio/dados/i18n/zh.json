@@ -510,5 +510,7 @@
  "ca_chapters_split": "章节分割",
  "ca_chapters_encoded": "章节已编码",
  "ca_text_beside": "此格式无法将文本保留在音频中：同步文本以 .lrc 形式保存在其旁边。",
- "ca_resume_restarts": "转换重新开始。"
+ "ca_resume_restarts": "转换重新开始。",
+ "back_to_menu_option": "Back to start",
+ "prompt_cancel_hint": "Empty Enter or Esc returns to start."
 }

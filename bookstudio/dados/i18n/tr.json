@@ -510,5 +510,7 @@
  "ca_chapters_split": "bölüm bölünmüş",
  "ca_chapters_encoded": "bölüm kodlandı",
  "ca_text_beside": "Bu biçim, metni sesin içinde tutamaz: senkronize edilen metin, onun yanına .lrc olarak kaydedilmiştir.",
- "ca_resume_restarts": "Dönüşüm baştan başlar."
+ "ca_resume_restarts": "Dönüşüm baştan başlar.",
+ "back_to_menu_option": "Back to start",
+ "prompt_cancel_hint": "Empty Enter or Esc returns to start."
 }

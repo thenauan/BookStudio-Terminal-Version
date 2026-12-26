@@ -510,5 +510,7 @@
  "ca_chapters_split": "разделены на главы",
  "ca_chapters_encoded": "закодированных глав",
  "ca_text_beside": "Этот формат не может хранить текст внутри аудио: синхронизированный текст сохранялся рядом с ним в формате .lrc.",
- "ca_resume_restarts": "Преобразование начинается заново."
+ "ca_resume_restarts": "Преобразование начинается заново.",
+ "back_to_menu_option": "Back to start",
+ "prompt_cancel_hint": "Empty Enter or Esc returns to start."
 }

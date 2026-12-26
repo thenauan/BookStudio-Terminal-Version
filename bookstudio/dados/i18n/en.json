@@ -267,6 +267,8 @@
  "menu_now_audiobook": "Now, the audiobook",
  "back": "Back",
  "back_to_menu": "Back to the menu.",
+ "back_to_menu_option": "Back to start",
+ "prompt_cancel_hint": "Empty Enter or Esc returns to start.",
  "type_to_filter": "(type to filter)",
  "language_hint_menu": "Interface in {language}. To change it, choose \"Interface language\" in the menu.",
  "settings_translation": "Translation (engine, AI, spending cap, cache)",

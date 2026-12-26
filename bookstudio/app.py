@@ -284,7 +284,7 @@ def menu_principal(args, config):
         salvar_config(config)
         try:
             _executar_opcao(opcao, args, config, settings, store)
-        except ui.Cancelado:
+        except (ui.Cancelado, KeyboardInterrupt):
             ui.dica(t("back_to_menu"))
 
 

@@ -46,9 +46,18 @@ def _instalar_whisper():
 def escolher_audio():
     from bookstudio.ebook.fluxos import _dialogo, caminho_limpo
     while True:
-        como = ui.menu(t("sy_choose_audio"), [(f"{ui.ICONE['pasta']} {t('eb_browse')}", "browse"), (t("eb_type_path"), "type")])
-        p = _dialogo(False, tipos=[(t("sy_audio_files"), " ".join(f"*{e}" for e in EXT_AUDIO)), (t("filetype_all"), "*.*")]) \
-            if como == "browse" else caminho_limpo(ui.perguntar(t("prompt_file")))
+        como = ui.menu(t("sy_choose_audio"), [(f"{ui.ICONE['pasta']} {t('eb_browse')}", "browse"),
+                                              (t("eb_type_path"), "type"),
+                                              (t("back_to_menu_option"), "back")])
+        if como == "back":
+            raise ui.Cancelado
+        if como == "browse":
+            p = _dialogo(False, tipos=[(t("sy_audio_files"), " ".join(f"*{e}" for e in EXT_AUDIO)), (t("filetype_all"), "*.*")])
+        else:
+            bruto = ui.perguntar(t("prompt_file")).strip()
+            if not bruto:
+                continue
+            p = caminho_limpo(bruto)
         if p is None:
             ui.alerta(t("eb_no_dialog"))
         elif not p.is_file():

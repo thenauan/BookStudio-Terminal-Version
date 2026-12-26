@@ -510,5 +510,7 @@
  "ca_chapters_split": "تقسيم الفصول",
  "ca_chapters_encoded": "فصول مشفرة",
  "ca_text_beside": "لا يمكن لهذا التنسيق الاحتفاظ بالنص داخل الصوت: تم حفظ النص المتزامن بجانبه، كملف .lrc.",
- "ca_resume_restarts": "يبدأ التحويل من جديد."
+ "ca_resume_restarts": "يبدأ التحويل من جديد.",
+ "back_to_menu_option": "Back to start",
+ "prompt_cancel_hint": "Empty Enter or Esc returns to start."
 }

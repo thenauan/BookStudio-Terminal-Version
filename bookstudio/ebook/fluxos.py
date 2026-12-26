@@ -96,14 +96,20 @@ def escolher_ebook(titulo: str | None = None) -> Path:
     """Um e-book: seletor do sistema ou caminho digitado/arrastado. Esc volta (ui.Cancelado)."""
     while True:
         como = ui.menu(titulo or t("eb_choose_file"), [(f"{ui.ICONE['pasta']} {t('eb_browse')}", "browse"),
-                                                       (f"✏️ {t('eb_type_path')}" if ui.EMOJI else t("eb_type_path"), "type")])
+                                                       (f"✏️ {t('eb_type_path')}" if ui.EMOJI else t("eb_type_path"), "type"),
+                                                       (t("back_to_menu_option"), "back")])
+        if como == "back":
+            raise ui.Cancelado
         if como == "browse":
             p = _dialogo(False)
             if p is None:
                 ui.alerta(t("eb_no_dialog"))
                 continue
         else:
-            p = caminho_limpo(ui.perguntar(t("prompt_file")))
+            bruto = ui.perguntar(t("prompt_file")).strip()
+            if not bruto:
+                continue
+            p = caminho_limpo(bruto)
         erro = _erro_entrada(p)
         if erro:
             ui.falha(erro)
@@ -114,11 +120,18 @@ def escolher_ebook(titulo: str | None = None) -> Path:
 def escolher_saida(src: Path, fmt: str, sufixo: str, sobrescrever_ok: bool = False) -> Path:
     padrao = src.with_name(f"{src.stem}{sufixo}.{fmt}")
     if sobrescrever_ok and formats.ext_of(src) == fmt:
-        if ui.menu(t("eb_where_save"), [(t("eb_over_original", name=src.name), "same"), (t("eb_as_copy"), "copy")]) == "same":
+        modo = ui.menu(t("eb_where_save"), [(t("eb_over_original", name=src.name), "same"),
+                                            (t("eb_as_copy"), "copy"),
+                                            (t("back_to_menu_option"), "back")])
+        if modo == "back":
+            raise ui.Cancelado
+        if modo == "same":
             return src
     while True:
         como = ui.menu(t("eb_where_save"), [(t("eb_save_at", path=padrao), "default"), (t("eb_type_other"), "type"),
-                                            (t("eb_browse"), "browse")])
+                                            (t("eb_browse"), "browse"), (t("back_to_menu_option"), "back")])
+        if como == "back":
+            raise ui.Cancelado
         if como == "default":
             saida = padrao
         elif como == "browse":
@@ -235,7 +248,7 @@ def escolher_ia(settings: Settings, origem: str, destino: str) -> Translator:
             modelos = [{"id": f"ollama/{n}", "nome": n} for n in nomes]
         else:
             modelos = prov.get("modelos", [])
-        opcoes = [(m["nome"] + (f"  ⭐ {t('eb_recommended')}" if m.get("recomendado") and ui.EMOJI else
+        opcoes = [(m["nome"] + (" · grátis" if m.get("gratis") or prov.get("gratis") else "") + (f"  ⭐ {t('eb_recommended')}" if m.get("recomendado") and ui.EMOJI else
                                  f"  * {t('eb_recommended')}" if m.get("recomendado") else ""), m["id"]) for m in modelos]
         opcoes += [(t("eb_type_model"), "__type__"), (t("back"), "__back__")]
         modelo = ui.menu(t("eb_model"), opcoes, padrao=settings.model if any(m["id"] == settings.model for m in modelos) else None)
@@ -261,7 +274,8 @@ def escolher_ia(settings: Settings, origem: str, destino: str) -> Translator:
                 ui.alerta(t("eb_key_not_saved"))
         settings.engine, settings.provider, settings.model, settings.api_base = "llm", pid, modelo, api_base or ""
         settings.save()
-        tr.max_cost_usd = settings.max_cost_usd
+        tr.is_free = bool(prov.get("gratis"))
+        tr.max_cost_usd = 0.0 if tr.is_free else settings.max_cost_usd
         return tr
 
 
@@ -427,8 +441,11 @@ def escolher_formato_saida(modo: str, fmt_origem: str) -> str:
             opcoes.append((nome + nota, fmt))
         else:
             opcoes.append((f"{nome}  ({t('eb_needs_calibre')})", f"__x_{fmt}"))
+    opcoes.append((t("back_to_menu_option"), "back"))
     while True:
         fmt = ui.menu(t("eb_output_format"), opcoes)
+        if fmt == "back":
+            raise ui.Cancelado
         if not fmt.startswith("__x_"):
             return fmt
         ui.alerta(t("eb_needs_calibre_write"))
@@ -453,18 +470,21 @@ def mostrar_estimativa(tr: Translator, est, settings: Settings) -> None:
     acima = False
     if isinstance(tr, LLMTranslator):
         minutos = max(1, round(est.batches * 12 / max(1, tr.limiter.max) / 60))
-        precos = model_prices(tr.model)
-        tokens_fixos = 450 + 4 * len(tr.glossary)
-        entrada = est.pending_chars / 3.5 + est.batches * (tokens_fixos + 80)
-        saida = est.pending_chars / 3.5 * 1.2
-        if precos:
-            custo = (entrada * precos[0] + saida * precos[1]) * 1.1  # +10% para novas tentativas
-            linhas.append((t("eb_estimated_cost"), t("eb_cost_value", cost=f"{custo:.2f}")))
-            acima = bool(settings.max_cost_usd and custo > settings.max_cost_usd)
+        if getattr(tr, "is_free", False):
+            linhas.append((t("eb_cost"), t("eb_free")))
         else:
-            linhas.append((t("eb_estimated_cost"), t("eb_price_unknown")))
-        if settings.max_cost_usd:
-            linhas.append((t("eb_cost_ceiling"), t("eb_ceiling_value", value=f"{settings.max_cost_usd:.2f}")))
+            precos = model_prices(tr.model)
+            tokens_fixos = 450 + 4 * len(tr.glossary)
+            entrada = est.pending_chars / 3.5 + est.batches * (tokens_fixos + 80)
+            saida = est.pending_chars / 3.5 * 1.2
+            if precos:
+                custo = (entrada * precos[0] + saida * precos[1]) * 1.1  # +10% para novas tentativas
+                linhas.append((t("eb_estimated_cost"), t("eb_cost_value", cost=f"{custo:.2f}")))
+                acima = bool(settings.max_cost_usd and custo > settings.max_cost_usd)
+            else:
+                linhas.append((t("eb_estimated_cost"), t("eb_price_unknown")))
+            if settings.max_cost_usd:
+                linhas.append((t("eb_cost_ceiling"), t("eb_ceiling_value", value=f"{settings.max_cost_usd:.2f}")))
     else:
         minutos = max(1, round(est.batches * 3 / max(1, tr.limiter.max) / 60))
         linhas.append((t("eb_cost"), t("eb_free")))

@@ -510,5 +510,7 @@
  "ca_chapters_split": "ابواب تقسیم",
  "ca_chapters_encoded": "انکوڈ شدہ ابواب",
  "ca_text_beside": "یہ فارمیٹ متن کو آڈیو کے اندر نہیں رکھ سکتا: مطابقت پذیر متن اس کے ساتھ ہی محفوظ کیا گیا تھا، بطور .lrc۔",
- "ca_resume_restarts": "تبدیلی پھر سے شروع ہوتی ہے۔"
+ "ca_resume_restarts": "تبدیلی پھر سے شروع ہوتی ہے۔",
+ "back_to_menu_option": "Back to start",
+ "prompt_cancel_hint": "Empty Enter or Esc returns to start."
 }

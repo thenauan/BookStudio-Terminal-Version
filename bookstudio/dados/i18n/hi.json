@@ -510,5 +510,7 @@
  "ca_chapters_split": "अध्याय विभाजित",
  "ca_chapters_encoded": "अध्याय एन्कोड किए गए",
  "ca_text_beside": "यह प्रारूप टेक्स्ट को ऑडियो के अंदर नहीं रख सकता: सिंक किया गया टेक्स्ट इसके बगल में .lrc के रूप में सहेजा गया था।",
- "ca_resume_restarts": "रूपांतरण फिर से शुरू होता है।"
+ "ca_resume_restarts": "रूपांतरण फिर से शुरू होता है।",
+ "back_to_menu_option": "Back to start",
+ "prompt_cancel_hint": "Empty Enter or Esc returns to start."
 }

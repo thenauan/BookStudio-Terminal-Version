@@ -35,12 +35,17 @@ def converter_audiobook(config):
     audio = escolher_audio()
     titulo = _resumo(audio)
     atual = EXT_FORMATO.get(audio.suffix.lower())
-    opcoes = [(nome_formato(f), f, t(desc)) for f, _, desc in FORMATOS if f != atual]
+    opcoes = [(nome_formato(f), f, t(desc)) for f, _, desc in FORMATOS if f != atual] + [(t("back_to_menu_option"), "back", "")]
     fmt = ui.menu(t("ca_target_format"), opcoes, padrao="single" if atual != "single" else "m4b")
+    if fmt == "back":
+        raise ui.Cancelado
     qualidade = "high"
     if fmt in ("m4b", "single", "multiple", "opus"):
         qualidade = ui.menu(t("ca_quality_q"), [(t("ca_q_voice"), "voice", t("ca_q_voice_desc")), (t("ca_q_standard"), "standard"),
-                                               (t("ca_q_high"), "high", t("ca_q_high_desc")), (t("ca_q_max"), "max")], padrao="high")
+                                               (t("ca_q_high"), "high", t("ca_q_high_desc")), (t("ca_q_max"), "max"),
+                                               (t("back_to_menu_option"), "back")], padrao="high")
+        if qualidade == "back":
+            raise ui.Cancelado
     if fmt == "multiple":
         saida = audio.with_name(audio.stem)
         if saida.exists() and any(saida.iterdir()) and not ui.sim_nao(t("ca_folder_exists_q", name=saida.name), padrao=False):
