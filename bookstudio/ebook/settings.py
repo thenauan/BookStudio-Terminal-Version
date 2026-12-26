@@ -37,7 +37,7 @@ class Settings:
     api_base: str = ""
     target_lang: str = "pt-BR"
     recent_targets: list[str] = field(default_factory=list)
-    llm_parallel: int = 4
+    llm_parallel: int = 0  # 0 = automático (perfil ideal por provedor), ou 1..32 manual
     google_parallel: int = 2
     max_cost_usd: float = 5.0  # teto por livro; 0 = sem teto
 

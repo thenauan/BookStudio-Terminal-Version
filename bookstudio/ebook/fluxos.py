@@ -787,12 +787,16 @@ def retomar(params: dict, settings: Settings, store: Store) -> Path | None:
 
 # ------------------------------------------------------------------- configurações da tradução
 def menu_configuracoes(settings: Settings, store: Store) -> None:
+    from bookstudio.ebook.translate.llm import recommended_parallel
+
     while True:
         teto = t("eb_no_ceiling") if not settings.max_cost_usd else f"US$ {settings.max_cost_usd:.2f}"
+        par_ideal = recommended_parallel(settings.provider, settings.model, settings.api_base)
+        par_txt = f"{t('lite_auto')} ({par_ideal})" if not settings.llm_parallel else str(settings.llm_parallel)
         escolha = ui.menu(t("eb_translation_settings"), [
             (t("eb_set_engine", engine=t("eb_engine_ai") if settings.engine == "llm" else t("eb_engine_google")), "engine"),
             (t("eb_set_target", language=nome_lang(settings.target_lang)), "lang"),
-            (t("eb_set_parallel", n=settings.llm_parallel), "par"),
+            (t("eb_set_parallel", n=par_txt), "par"),
             (t("eb_set_ceiling", value=teto), "cost"),
             (t("eb_delete_key"), "key"),
             (t("eb_clear_cache", n=f"{store.count():,}".replace(",", ".")), "cache"),
@@ -807,8 +811,8 @@ def menu_configuracoes(settings: Settings, store: Store) -> None:
         elif escolha == "lang":
             settings.target_lang = escolher_destino(settings, "")
         elif escolha == "par":
-            n = ui.perguntar(t("eb_parallel_prompt"), str(settings.llm_parallel))
-            if n.isdigit() and 1 <= int(n) <= 32:
+            n = ui.perguntar(t("eb_parallel_prompt") + " (0 = auto)", str(settings.llm_parallel))
+            if n.isdigit() and 0 <= int(n) <= 32:
                 settings.llm_parallel = int(n)
         elif escolha == "cost":
             v = ui.perguntar(t("eb_ceiling_prompt"), f"{settings.max_cost_usd:.2f}").replace(",", ".")

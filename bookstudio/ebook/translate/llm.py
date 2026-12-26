@@ -192,21 +192,24 @@ def _is_fatal(exc: Exception) -> bool:
     return name in ("AuthenticationError", "PermissionDeniedError", "NotFoundError")
 
 
+def recommended_parallel(provider: str, model: str = "", api_base: str | None = None) -> int:
+    """Número ideal de requisições simultâneas para o provedor/modelo escolhido."""
+    if model == NVIDIA_TURBO_ID:
+        return 9
+    prov_key = _detect_provider(provider, model, api_base)
+    return int(PROVIDER_PROFILES.get(prov_key, {}).get("parallel", 4))
+
+
 class LLMTranslator(Translator):
     batch_chars = 10000
     batch_units = 80
     keeps_tags = True
 
     def __init__(self, source: str, target: str, model: str, api_key: str | None,
-                 api_base: str | None = None, parallel: int = 4, provider: str = ""):
+                 api_base: str | None = None, parallel: int = 0, provider: str = ""):
         prov_key = _detect_provider(provider, model, api_base)
         prof = PROVIDER_PROFILES.get(prov_key, {})
-        # Usa o perfil ótimo do provedor (se o usuário configurou um limite explícito menor/maior, respeita o perfil como base rápida)
-        opt_parallel = prof.get("parallel", parallel)
-        if prov_key == "ollama":
-            eff_parallel = min(parallel, opt_parallel)
-        else:
-            eff_parallel = max(parallel, opt_parallel)
+        eff_parallel = parallel if parallel and parallel > 0 else recommended_parallel(prov_key, model, api_base)
         super().__init__(source, target, eff_parallel)
         self.batch_chars = prof.get("batch_chars", 10000)
         self.batch_units = prof.get("batch_units", 80)
@@ -412,18 +415,20 @@ class PoolTranslator(Translator):
 
 
 def create_llm_translator(source: str, target: str, model: str, api_key: str | None,
-                          api_base: str | None = None, parallel: int = 4, provider: str = "") -> Translator:
+                          api_base: str | None = None, parallel: int = 0, provider: str = "") -> Translator:
     """Cria LLMTranslator normal ou PoolTranslator (Modo Turbo multi-modelo)."""
     if model == NVIDIA_TURBO_ID:
-        workers = [
-            LLMTranslator(source, target, m, api_key, api_base, parallel=3, provider="nvidia")
-            for m in NVIDIA_TURBO_MODELS
-        ]
-        # Cada modelo no pool usa 3 workers (9 simultâneos no total)
-        for w in workers:
-            w.limiter.max = 3
-            w.limiter.limit = 3
-            w.limiter.min_interval = 1.6  # ~37 RPM distribuídos entre os 3 modelos
+        total = parallel if parallel and parallel > 0 else recommended_parallel("nvidia", model, api_base)
+        n = len(NVIDIA_TURBO_MODELS)
+        base, rem = divmod(max(1, total), n)
+        workers = []
+        for idx, m in enumerate(NVIDIA_TURBO_MODELS):
+            per_w = base + (1 if idx < rem else 0)
+            if per_w <= 0:
+                continue
+            w = LLMTranslator(source, target, m, api_key, api_base, parallel=per_w, provider="nvidia")
+            w.limiter.min_interval = 1.6  # ritmo distribuído entre os modelos para evitar 429
+            workers.append(w)
         return PoolTranslator(workers, engine_id=f"llm:{NVIDIA_TURBO_ID}")
     return LLMTranslator(source, target, model, api_key, api_base, parallel=parallel, provider=provider)
 

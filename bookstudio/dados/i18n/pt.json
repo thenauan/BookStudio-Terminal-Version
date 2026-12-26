@@ -447,7 +447,7 @@
  "eb_clear_cache": "Limpar o cache de traduções ({n} trechos)",
  "eb_recent_errors": "Ver os erros recentes (registro)",
  "eb_show_logs": "Abrir a pasta dos registros",
- "eb_parallel_prompt": "Pedidos simultâneos à IA (1 a 32):",
+ "eb_parallel_prompt": "Pedidos simultâneos à IA (0 = automático, ou 1 a 32):",
  "eb_ceiling_prompt": "Teto de gasto por livro em US$ (0 = sem teto):",
  "eb_key_deleted": "Chave apagada.",
  "eb_no_saved_key": "Não havia chave salva para esse provedor.",
