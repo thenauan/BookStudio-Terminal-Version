@@ -1,3 +1,5 @@
+> 🇧🇷 **Português:** [Leia este README em Português](README.pt-BR.md)
+
 # 📚 BookStudio Terminal Version
 
 **Audiobooks, e-book translation and conversion, and synced text — in the terminal, on Windows, macOS and Linux.**
